@@ -13,6 +13,8 @@ Integration contract with the real S2-CRM service (README repeats this):
   Body: { member_enterprise_id, contract_no, start_date, end_date,
           benefits, renewed_from }
   Success: 201 with { id }  |  Idempotent replay: 200 with the same { id }
+  Existence probe used by the resume path:
+  GET  {CRM_BASE_URL}/memberships/{id}  -> 200 exists | 404 absent
   Errors: 409 duplicate idempotency key (treated as success + reuse id)
           5xx / timeout (retryable), 4xx other (permanent, straight to dead letter)
 """
@@ -38,6 +40,8 @@ class MembershipWriteResult:
 
 class MembershipClientProtocol(Protocol):
     def upsert_membership(self, payload: dict) -> MembershipWriteResult: ...
+
+    def membership_exists(self, membership_id) -> bool: ...
 
 
 class MembershipClient:
@@ -69,6 +73,29 @@ class MembershipClient:
             return MembershipWriteResult(membership_id=resp.json()["id"])
         if resp.status_code == 409:
             return MembershipWriteResult(membership_id=resp.json()["id"])
+        if 500 <= resp.status_code < 600:
+            raise CRMError(f"server error {resp.status_code}", retryable=True, status_code=resp.status_code)
+        raise CRMError(f"client error {resp.status_code}", retryable=False, status_code=resp.status_code)
+
+    def membership_exists(self, membership_id) -> bool:
+        """True when the S2-CRM already holds this membership id.
+
+        Called by the resume path after a worker died between the CRM write and
+        the local finalize: it lets the consumer repair the local tail without
+        creating a second set of rows.
+        """
+        try:
+            resp = self._httpx.get(
+                f"{self._base}/memberships/{membership_id}",
+                headers={"Authorization": f"Bearer {self._token}"},
+                timeout=self._timeout,
+            )
+        except Exception as exc:
+            raise CRMError(f"transport error: {exc}", retryable=True) from exc
+        if resp.status_code == 200:
+            return True
+        if resp.status_code == 404:
+            return False
         if 500 <= resp.status_code < 600:
             raise CRMError(f"server error {resp.status_code}", retryable=True, status_code=resp.status_code)
         raise CRMError(f"client error {resp.status_code}", retryable=False, status_code=resp.status_code)

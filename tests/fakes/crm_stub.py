@@ -19,6 +19,9 @@ class CRMStub:
         self.calls = 0
         self.payloads: list[dict] = []
         self._ids: dict[str, str] = {}
+        # id -> key of the last successful write, so the existence probe can
+        # tell "already at the CRM" from "never written" (resume path).
+        self.persisted: dict[str, str] = {}
 
     def fail_next(self, mode: str, times: int = 1):
         self._outcomes.extend([mode] * times)
@@ -42,4 +45,9 @@ class CRMStub:
         # success: idempotent by key
         if key not in self._ids:
             self._ids[key] = str(uuid.uuid4())
+        self.persisted[self._ids[key]] = key
         return MembershipWriteResult(membership_id=self._ids[key])
+
+    def membership_exists(self, membership_id) -> bool:
+        self.calls += 1
+        return str(membership_id) in self.persisted

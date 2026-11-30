@@ -1,62 +1,106 @@
+# C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe docs/checks/mutation_run.py
+# started       : 2026-11-30T12:32:42+08:00
+# elapsed       : 42.84s
+# python        : 3.11.9 (Windows-10-10.0.26300-SP0)
+# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962
+# exit code     : 0
 # Reverse-control (mutation) runs for ticket 1962
-# Method: copy the repo to a scratch dir, apply ONE deliberate defect, run the
-#   guarding test file, confirm the named test turns RED, then discard the copy.
-# Scratch copy: C:\tmp\mut1962 (deleted after the run). Source repo untouched.
+# Method: copy the repo to a scratch dir, apply ONE deliberate defect, run
+#   the guarding test file, confirm the named test turns RED, discard the copy.
+#   The working tree is never modified.
 
-## M1  supplement-priority inverted (renewal keyword wins)
-   mutated file     : app\services\contract_type.py
-   mutation         : if "补充协议" in haystack:  ==>  if "续签" in haystack or "续约" in haystack:
+## M1  supplement/renewal priority swapped (renewal keyword wins)
+   mutated file     : app/services/contract_type.py
+   mutation         : if "补充协议" in haystack:
+        return SUPPLEMENT
+    if "续签" in haystack or "续约" in haystack:
+        return RENEWAL  ==>  if "续签" in haystack or "续约" in haystack:
+        return RENEWAL
+    if "补充协议" in haystack:
+        return SUPPLEMENT
    command          : pytest -q tests/test_membership_consumer.py
    expected to break: test_supplement_with_renewal_keyword_stays_supplement
-   observed         : EXITCODE=1; 2 failed, 4 passed in 3.03s
+   observed         : EXITCODE=1; 2 failed, 4 passed in 2.25s
    verdict          : KILLED -- the guarding test went RED as intended
 
-## M2  idempotency key = contract_id only
-   mutated file     : app\consumers\contract_confirmed.py
-   mutation         : db.add(IdempotencyKey(contract_id=contract_id, snapshot_id=snapshot_id))  ==>  db.add(IdempotencyKey(contract_id=contract_id, snapshot_id=contract_id))
+## M2  idempotency key degenerated to contract_id only
+   mutated file     : app/consumers/contract_confirmed.py
+   mutation         : snapshot_id=snapshot_id,
+            state=CLAIMED,  ==>  snapshot_id=str(contract_id),
+            state=CLAIMED,
    command          : pytest -q tests/test_dedup.py
    expected to break: test_different_snapshot_same_contract_writes_again
-   observed         : EXITCODE=1; 2 failed, 2 passed in 2.87s
+   observed         : EXITCODE=1; 3 failed, 1 passed in 1.29s
    verdict          : KILLED -- the guarding test went RED as intended
 
-## M3  gap threshold >=1 day
-   mutated file     : app\services\membership_writer.py
+## M3  gap threshold becomes >= 1 day
+   mutated file     : app/services/membership_writer.py
    mutation         : if delta > 1:  ==>  if delta >= 1:
    command          : pytest -q tests/test_renewal_gap_warn.py
    expected to break: test_exactly_one_day_no_warn
-   observed         : EXITCODE=1; 1 failed, 4 passed in 2.95s
+   observed         : EXITCODE=1; 1 failed, 4 passed in 1.71s
    verdict          : KILLED -- the guarding test went RED as intended
 
-## M4  ignore permanent (4xx) CRM error
-   mutated file     : app\consumers\contract_confirmed.py
+## M4  permanent (4xx) CRM error is retried instead of dead-lettered
+   mutated file     : app/consumers/contract_confirmed.py
    mutation         : if not exc.retryable or attempts >= policy.max_attempts:  ==>  if attempts >= policy.max_attempts:
    command          : pytest -q tests/test_retry_deadletter.py
    expected to break: test_permanent_error_dead_letters_immediately
-   observed         : EXITCODE=1; 1 failed, 5 passed in 2.56s
+   observed         : EXITCODE=1; 1 failed, 5 passed in 3.33s
    verdict          : KILLED -- the guarding test went RED as intended
 
-## M5  renewed_by never set
-   mutated file     : app\services\membership_writer.py
-   mutation         : prev.renewed_by = m.id  ==>  db.flush()
+## M5  renewed_by link never written
+   mutated file     : app/services/membership_writer.py
+   mutation         : prev.renewed_by = m.id  ==>  pass
    command          : pytest -q tests/test_membership_consumer.py
    expected to break: test_renewal_creates_membership_and_sets_renewed_by
-   observed         : EXITCODE=1; 1 failed, 5 passed in 2.55s
+   observed         : EXITCODE=1; 1 failed, 5 passed in 2.16s
    verdict          : KILLED -- the guarding test went RED as intended
 
-## M6  supplement creates an extra membership
-   mutated file     : app\services\membership_writer.py
-   mutation         : if prev is None:  ==>  if prev is None:
+## M6  supplement creates an extra membership instead of a change
+   mutated file     : app/services/membership_writer.py
+   mutation         : def write_supplement(db: Session, contract: DocContract, snapshot: dict, change_id: uuid.UUID) -> dict:
+    prev = find_previous_membership(db, contract)  ==>  def write_supplement(db: Session, contract: DocContract, snapshot: dict, change_id: uuid.UUID) -> dict:
+    write_new(db, contract, snapshot, change_id)
+    prev = find_previous_membership(db, contract)
    command          : pytest -q tests/test_membership_consumer.py
    expected to break: test_supplement_creates_change_not_membership
-   observed         : EXITCODE=1; 2 failed, 4 passed in 4.23s
+   observed         : EXITCODE=1; 2 failed, 4 passed in 1.87s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M7  dead letter row never written
-   mutated file     : app\consumers\contract_confirmed.py
-   mutation         : if crm_id is None:  ==>  if crm_id is None:
+   mutated file     : app/consumers/contract_confirmed.py
+   mutation         : db.add(
+            DeadLetter(  ==>  _unused = (
+            DeadLetter(
    command          : pytest -q tests/test_retry_deadletter.py
    expected to break: test_five_failures_dead_letter_and_failed
-   observed         : EXITCODE=1; 3 failed, 3 passed in 1.97s
+   observed         : EXITCODE=1; 3 failed, 3 passed in 1.64s
    verdict          : KILLED -- the guarding test went RED as intended
 
-# Overall: all 7 mutations were caught by their guarding tests
+## M8  claimed key short-circuits like a finished one (the precheck defect)
+   mutated file     : app/consumers/contract_confirmed.py
+   mutation         : if not claimed_now:
+        if key.state == DONE:  ==>  if not claimed_now:
+        if True:
+   command          : pytest -q tests/test_crash_resume.py
+   expected to break: test_claimed_key_resumes_instead_of_skipping
+   observed         : EXITCODE=1; 5 failed, 4 passed in 2.58s
+   verdict          : KILLED -- the guarding test went RED as intended
+
+## M9  key flipped to done before the write-back commits (two commits)
+   mutated file     : app/consumers/contract_confirmed.py
+   mutation         : key.state = DONE
+        key.completed_at = _now()
+        db.flush()  ==>  key.state = DONE
+        key.completed_at = _now()
+        db.commit()
+        raise RuntimeError("crashed after key=done")
+   command          : pytest -q tests/test_crash_resume.py
+   expected to break: test_no_done_key_without_contract_backlink
+   observed         : EXITCODE=1; 7 failed, 2 passed in 2.29s
+   verdict          : KILLED -- the guarding test went RED as intended
+
+# result: 9/9 mutants killed, 0 survived
+
+# exit code : 0

@@ -1,0 +1,32 @@
+# C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe -m pytest -v tests/test_crash_resume.py
+# started       : 2026-11-30T12:32:26+08:00
+# elapsed       : 5.09s
+# python        : 3.11.9 (Windows-10-10.0.26300-SP0)
+# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962
+# exit code     : 0
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.3.4, pluggy-1.7.0 -- C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe
+cachedir: .pytest_cache
+metadata: {'Python': '3.11.9', 'Platform': 'Windows-10-10.0.26300-SP0', 'Packages': {'pytest': '8.3.4', 'pluggy': '1.7.0'}, 'Plugins': {'asyncio': '1.5.0', 'cov': '6.0.0', 'html': '4.2.0', 'metadata': '3.1.1', 'playwright': '0.10.0', 'anyio': '4.15.1', 'hydra-core': '1.3.2', 'typeguard': '4.5.2'}, 'JAVA_HOME': 'D:\\dev\\jdk-17.0.20+8'}
+rootdir: E:\AI接单\Clawhunt\delivery\work\1962\repo
+plugins: asyncio-1.5.0, cov-6.0.0, html-4.2.0, metadata-3.1.1, playwright-0.10.0, anyio-4.15.1, hydra-core-1.3.2, typeguard-4.5.2
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 9 items
+
+tests/test_crash_resume.py::test_second_worker_must_not_assume_a_claim_is_its_own PASSED [ 11%]
+tests/test_crash_resume.py::test_crash_before_writeback_resumes PASSED   [ 22%]
+tests/test_crash_resume.py::test_crash_after_writes_before_commit_rolls_back_then_resumes PASSED [ 33%]
+tests/test_crash_resume.py::test_claimed_key_resumes_instead_of_skipping PASSED [ 44%]
+tests/test_crash_resume.py::test_precheck_defect_adopt_path_would_lose_the_write PASSED [ 55%]
+tests/test_crash_resume.py::test_crash_after_crm_write_adopts_instead_of_duplicating PASSED [ 66%]
+tests/test_crash_resume.py::test_t2_commit_is_atomic PASSED              [ 77%]
+tests/test_crash_resume.py::test_supplement_resume_writes_one_change PASSED [ 88%]
+tests/test_crash_resume.py::test_no_done_key_without_contract_backlink PASSED [100%]
+
+============================== 9 passed in 2.77s ==============================
+C:\Users\Administrator\.venvs\hf-bgm\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+
+# exit code : 0

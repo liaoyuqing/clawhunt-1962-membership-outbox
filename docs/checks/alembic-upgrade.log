@@ -1,16 +1,10 @@
-# command : alembic upgrade head   (DATABASE_URL -> fresh db clawhunt1962_doc)
-# started : 2026-11-30 10:54:45
-# python  : 3.11.9
-
+# C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe -m alembic upgrade head
+# started       : 2026-11-30T12:32:40+08:00
+# elapsed       : 1.13s
+# python        : 3.11.9 (Windows-10-10.0.26300-SP0)
+# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962
+# exit code     : 0
 INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
-INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial membership outbox schema
+
 # exit code : 0
-# tables after upgrade:
-alembic_version
-dead_letter
-doc_contract
-membership
-membership_change
-membership_warn
-membership_write_key

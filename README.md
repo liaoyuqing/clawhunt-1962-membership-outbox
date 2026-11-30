@@ -65,20 +65,22 @@ Expected tail: `Running upgrade  -> 0001, initial membership outbox schema`, and
 python -m pytest -q
 ```
 
-Expected tail: `21 passed`. The four per-AC suites can be run individually:
+Expected tail: `30 passed`. The suites can be run individually:
 
 ```
 python -m pytest -v tests/test_membership_consumer.py   # 6 passed  (AC1 + classifier)
 python -m pytest -v tests/test_dedup.py                 # 4 passed  (AC2)
 python -m pytest -v tests/test_retry_deadletter.py      # 6 passed  (AC3)
 python -m pytest -v tests/test_renewal_gap_warn.py      # 5 passed  (AC4)
+python -m pytest -v tests/test_crash_resume.py          # 9 passed  (crash/resume + invariant)
 ```
 
 Captured run logs (command, timestamp, exit code and full output) live in
-`docs/checks/`: `pytest-ac1.log` … `pytest-ac4.log`, `pytest-all.log`,
-`alembic-upgrade.log`, the
-fixed-field state table `ac-states.log`, and `mutation-controls.log` (seven
-deliberately broken builds, each caught by its guarding test).
+`docs/checks/`: `pytest-ac1.log` … `pytest-ac4.log`, `pytest-crash-resume.log`,
+`pytest-all.log`, `alembic-upgrade.log`, the fixed-field state table
+`ac-states.log`, and `mutation-controls.log` (nine deliberately broken builds,
+each caught by its guarding test — including one that flips the key to `done`
+before the write-back commits).
 
 ## Project layout
 
@@ -92,6 +94,7 @@ app/db/models.py                     SQLAlchemy models and all unique constraint
 alembic/versions/0001_*.py           initial schema migration
 fixtures/                            fictional contract snapshots (new/renewal/supplement/unknown)
 tests/fakes/crm_stub.py              programmable CRM double (success / 500 / timeout / 4xx)
+tests/test_crash_resume.py           crash / resume / atomicity + the table-wide invariant
 tests/                               pytest suites for the four acceptance criteria
 docs/checks/                         machine-readable run logs
 ```
@@ -109,6 +112,9 @@ for the live service changes nothing in the consumer:
 - `201` with `{"id": ...}` on create, `200` with the same `id` on an idempotent replay,
   `409` on a duplicate idempotency key (treated as success, id reused),
   `5xx` / timeout => retryable, other `4xx` => permanent (straight to dead letter).
+- `GET /memberships/{id}` -> `200` exists | `404` absent. Used only by the
+  resume path, to adopt a membership the CRM already holds instead of creating
+  a duplicate after a crash.
 
 The CRM-assigned `id` is what the consumer stores as `membership.id`, so the
 external system remains the source of truth for membership identity. To go
@@ -122,9 +128,34 @@ exact `[60, 300, 1800]` second schedule without waiting 36 minutes, and so an
 operator can change the cadence through `RETRY_DELAYS` without a redeploy.
 
 Idempotency is a database unique constraint on `membership_write_key`
-`(contract_id, snapshot_id)`, claimed inside a SAVEPOINT; a duplicate only
-aborts that nested scope and the event is reported as skipped, so a redelivery
-can never create a second membership even under concurrency.
+`(contract_id, snapshot_id)`, and the row it guards is a **two-state claim**
+rather than a single "seen this" flag:
+
+| state | meaning |
+| --- | --- |
+| `claimed` | a worker owns this event; the membership and the write-back have NOT committed yet |
+| `done` | the membership, the write-back and `result_membership_id` committed together |
+
+The write runs in three steps:
+
+1. **claim** — `INSERT ... ON CONFLICT DO NOTHING` the key with `state='claimed'`,
+   committed on its own. A conflict is disambiguated by reading the row:
+   `done` means a genuine redelivery and the stored `result_membership_id` is
+   echoed back with nothing written; `claimed` means an earlier worker died
+   mid-flight, so this delivery **resumes** (if a `result_membership_id` is
+   already recorded, only the write-back is replayed).
+2. **CRM write** — the external call carries `Idempotency-Key: contract:snapshot`
+   so a resumed attempt cannot create a second CRM membership.
+3. **finalize** — one transaction writes `membership` / `membership_change`,
+   flips the key to `done` with `result_membership_id` + `completed_at`, and
+   writes `doc_contract.membership_id` + `membership_write_status='success'`,
+   closed by a single `COMMIT`.
+
+Because step 3 is atomic there is no instant at which the key reads `done` while
+the contract still lacks its membership id; a crash before or during the commit
+leaves the key `claimed` and the next delivery resumes. That invariant is
+asserted table-wide by one SQL statement in `tests/test_crash_resume.py`
+(`state='done'` and doc_contract.membership_id is null` must count 0).
 
 All data is fictional. No real person, enterprise or customer name appears in
 the fixtures or tests.

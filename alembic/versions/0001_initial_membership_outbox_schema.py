@@ -63,9 +63,15 @@ def upgrade() -> None:
     sa.Column('contract_id', sa.UUID(), nullable=False),
     sa.Column('snapshot_id', sa.String(length=64), nullable=False),
     sa.Column('result_membership_id', sa.UUID(), nullable=True),
+    sa.Column('state', sa.String(length=16), nullable=False),
+    sa.Column('claimed_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('completed_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('attempts', sa.Integer(), nullable=False),
+    sa.Column('last_error', sa.Text(), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.CheckConstraint("state in ('claimed', 'done')", name='ck_membership_write_key_state'),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('contract_id', 'snapshot_id', name='uq_membership_write_key')
     )
