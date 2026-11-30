@@ -1,0 +1,39 @@
+{
+  "scenario": "renewal",
+  "note": "fictional renewal that references an original contract; prior membership seeded",
+  "event": {
+    "event_id": "bbbbbbbb-0000-0000-0000-000000000001",
+    "contract_id": "bbbbbbbb-1111-1111-1111-111111111111",
+    "snapshot_id": "snap-renew-0001",
+    "start_date": "2027-01-05",
+    "end_date": "2027-12-31",
+    "benefits": {
+      "tier": "platinum",
+      "seats": 30,
+      "meeting_room_hours": 60,
+      "resource_matching": true
+    }
+  },
+  "contract": {
+    "contract_no": "HT-2027-0001",
+    "title": "会员空间服务续约合同",
+    "header_text": "依据原合同编号 HT-2026-0100 续约，续签一年。",
+    "referenced_contract_no": "HT-2026-0100",
+    "member_enterprise_id": "44444444-4444-4444-4444-444444444444",
+    "org_id": "11111111-1111-1111-1111-111111111111",
+    "site_id": "22222222-2222-2222-2222-222222222222",
+    "contract_type": "renewal"
+  },
+  "seed_membership": {
+    "contract_no": "HT-2026-0100",
+    "member_enterprise_id": "44444444-4444-4444-4444-444444444444",
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31",
+    "benefits": {
+      "tier": "gold",
+      "seats": 20,
+      "meeting_room_hours": 40,
+      "resource_matching": true
+    }
+  }
+}

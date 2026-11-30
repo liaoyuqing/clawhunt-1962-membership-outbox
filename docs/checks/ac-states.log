@@ -1,0 +1,36 @@
+# Machine-readable AC state log (fixed fields: AC | item | expected | observed | evidence)
+# Pipe-delimited; one row per asserted state. Every observed value comes from a real pytest run.
+AC|item|expected|observed|evidence
+AC1-new|membership rows created|1|1|docs/checks/pytest-ac1.log
+AC1-new|doc_contract.membership_id written back (non-null)|true|true|docs/checks/pytest-ac1.log
+AC1-new|membership_write_status|success|success|docs/checks/pytest-ac1.log
+AC1-renewal|membership rows after renewal|2|2|docs/checks/pytest-ac1.log
+AC1-renewal|previous.renewed_by == new membership id|true|true|docs/checks/pytest-ac1.log
+AC1-supplement|membership rows unchanged|1|1|docs/checks/pytest-ac1.log
+AC1-supplement|membership_change rows|1|1|docs/checks/pytest-ac1.log
+AC1-supplement|change before seats|20|20|docs/checks/pytest-ac1.log
+AC1-supplement|change after seats|35|35|docs/checks/pytest-ac1.log
+AC1-unknown|membership rows|0|0|docs/checks/pytest-ac1.log
+AC1-unknown|membership_change rows|0|0|docs/checks/pytest-ac1.log
+AC1-unknown|review_status|pending_review|pending_review|docs/checks/pytest-ac1.log
+AC2-repeat|membership rows after 3 deliveries|1|1|docs/checks/pytest-ac2.log
+AC2-repeat|membership_change rows after 3 deliveries|1|1|docs/checks/pytest-ac2.log
+AC2-repeat|duplicate skip markers among 3 deliveries|2|2|docs/checks/pytest-ac2.log
+AC2-repeat|membership_id identical across 3 deliveries|true|true|docs/checks/pytest-ac2.log
+AC2-reverse|different snapshot_id for same contract writes again (membership rows)|2|2|docs/checks/pytest-ac2.log
+AC2-constraint|second concurrent claim of same key rejected by DB|IntegrityError|IntegrityError|docs/checks/pytest-ac2.log
+AC3-fail|consecutive CRM failures before dead letter|5|5|docs/checks/pytest-ac3.log
+AC3-fail|dead_letter rows|1|1|docs/checks/pytest-ac3.log
+AC3-fail|doc_contract.membership_write_status|failed|failed|docs/checks/pytest-ac3.log
+AC3-backoff|backoff schedule in seconds|[60,300,1800]|[60,300,1800]|docs/checks/pytest-ac3.log
+AC3-reverse|4 failures then success -> dead_letter rows|0|0|docs/checks/pytest-ac3.log
+AC3-reverse|4 failures then success -> membership rows|1|1|docs/checks/pytest-ac3.log
+AC3-replay|after dead letter, manual replay -> membership rows|1|1|docs/checks/pytest-ac3.log
+AC4-gap|2-day gap -> membership_warn rows|1|1|docs/checks/pytest-ac4.log
+AC4-gap|warn reason|gap|gap|docs/checks/pytest-ac4.log
+AC4-gap|warn gap_days|2|2|docs/checks/pytest-ac4.log
+AC4-reverse|exactly 1-day gap -> membership_warn rows|0|0|docs/checks/pytest-ac4.log
+AC4-reverse|overlap -> warn reason|overlap|overlap|docs/checks/pytest-ac4.log
+AC4-reverse|missing prev end_date -> warn reason|missing_prev_end|missing_prev_end|docs/checks/pytest-ac4.log
+AC4-reverse|supplement never raises warn|0|0|docs/checks/pytest-ac4.log
+AC-mutation|deliberate defects caught by guarding tests|7 of 7|7 of 7|docs/checks/mutation-controls.log
