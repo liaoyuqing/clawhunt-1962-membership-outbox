@@ -1,12 +1,12 @@
 # Fixed-field AC transcript for ticket 1962
 # format: AC|check|expected|observed|evidence file
 # written by docs/checks/run_checks.py during the same run as the logs it points at.
-AC|AC1|exit code 0|exit code 0; ============================== 6 passed in 2.15s ==============================|docs/checks/pytest-ac1.log
-AC|AC2|exit code 0|exit code 0; ============================== 4 passed in 4.22s ==============================|docs/checks/pytest-ac2.log
-AC|AC3|exit code 0|exit code 0; ============================== 6 passed in 3.66s ==============================|docs/checks/pytest-ac3.log
-AC|AC4|exit code 0|exit code 0; ============================== 5 passed in 1.20s ==============================|docs/checks/pytest-ac4.log
-AC|INVARIANT|exit code 0|exit code 0; ============================= 13 passed in 2.18s ==============================|docs/checks/pytest-crash-resume.log
-AC|TOTAL|exit code 0|exit code 0; ============================= 34 passed in 8.68s ==============================|docs/checks/pytest-all.log
+AC|AC1|exit code 0|exit code 0; ============================== 6 passed in 1.48s ==============================|docs/checks/pytest-ac1.log
+AC|AC2|exit code 0|exit code 0; ============================== 4 passed in 0.72s ==============================|docs/checks/pytest-ac2.log
+AC|AC3|exit code 0|exit code 0; ============================== 6 passed in 1.59s ==============================|docs/checks/pytest-ac3.log
+AC|AC4|exit code 0|exit code 0; ============================== 5 passed in 1.37s ==============================|docs/checks/pytest-ac4.log
+AC|INVARIANT|exit code 0|exit code 0; ============================= 13 passed in 2.22s ==============================|docs/checks/pytest-crash-resume.log
+AC|TOTAL|exit code 0|exit code 0; ============================= 34 passed in 5.09s ==============================|docs/checks/pytest-all.log
 AC|MIGRATION|exit code 0|exit code 0; INFO  [alembic.runtime.migration] Will assume transactional DDL.|docs/checks/alembic-upgrade.log
 AC|TESTDB|exit code 0|exit code 0; ready: clawhunt1962_test|docs/checks/create-test-db.log
 AC|BOOTSTRAP|exit code 0|exit code 0; bootstrap: OK - schema is up to date; next: python -m pytest -q|docs/checks/bootstrap.log

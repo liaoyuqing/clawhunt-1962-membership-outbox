@@ -34,17 +34,20 @@ alembic 1.13.x, pytest 8.x, httpx 0.27.x, fastapi 0.115.x.
 ## Quick start (from zero)
 
 ```
-docker compose up -d --wait          # PostgreSQL 16 on port 55432, db clawhunt1962
+docker compose up -d --wait          # PostgreSQL 16 on port 55432 (creates db clawhunt1962)
 python -m venv .venv && .venv/bin/pip install -r requirements.txt   # Windows: .venv\Scripts\pip
-python scripts/create_test_db.py     # the suite gets its own database
-python scripts/bootstrap.py          # env checks -> alembic upgrade head -> schema report
+python scripts/create_test_db.py     # the suite gets its own database (clawhunt1962_test)
+python scripts/bootstrap.py          # creates db if missing -> env checks -> alembic upgrade head -> schema report
 python -m pytest -q                  # expected tail: 34 passed
 ```
 
 `scripts/bootstrap.py` reads `DATABASE_URL`; with no variable set it falls back
 to the compose defaults, so the quick start needs no configuration. On a machine
 without Docker, point `DATABASE_URL` (and `TEST_DATABASE_URL`) at any
-PostgreSQL 16 and start from `create_test_db.py`.
+PostgreSQL 16 that your role can connect to; `bootstrap.py` then creates the
+application database if it is missing (it uses the `postgres` maintenance
+database with AUTOCOMMIT), and `create_test_db.py` creates the test one. No
+manual `createdb` step is required on either path.
 
 The tests WIPE every table they touch, which is why they use a database of their
 own (`clawhunt1962_test`) and never the one `bootstrap.py` migrated.

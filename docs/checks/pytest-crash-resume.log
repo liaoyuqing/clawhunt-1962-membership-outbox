@@ -1,6 +1,6 @@
 # C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe -m pytest -v tests/test_crash_resume.py
-# started       : 2026-11-30T16:18:23+08:00
-# elapsed       : 3.76s
+# started       : 2026-11-30T19:25:42+08:00
+# elapsed       : 3.50s
 # python        : 3.11.9 (Windows-10-10.0.26300-SP0)
 # database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test
 # exit code     : 0
@@ -27,7 +27,7 @@ tests/test_crash_resume.py::test_claimed_key_older_than_ttl_is_reclaimable PASSE
 tests/test_crash_resume.py::test_stale_claim_older_than_ttl_is_listed_for_operators PASSED [ 92%]
 tests/test_crash_resume.py::test_concurrent_workers_race_for_one_claim PASSED [100%]
 
-============================= 13 passed in 2.18s ==============================
+============================= 13 passed in 2.22s ==============================
 C:\Users\Administrator\.venvs\hf-bgm\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
 The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
 

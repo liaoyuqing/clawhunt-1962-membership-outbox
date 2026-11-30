@@ -84,6 +84,48 @@ def check_alembic_files() -> None:
         ok(str(len(versions)) + " migration script(s): " + ", ".join(p.stem for p in versions))
 
 
+def ensure_database(url: str) -> bool:
+    """Create the target database if it does not exist yet.
+
+    docker-compose creates it via POSTGRES_DB, but on a plain PostgreSQL 16 the
+    database has to exist before alembic can connect. Creating it here (from the
+    "postgres" maintenance database, AUTOCOMMIT) keeps the non-Docker path in the
+    README literally runnable with no manual createdb step. Idempotent.
+    """
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.engine import make_url
+
+    try:
+        parsed = make_url(url)
+    except Exception as exc:
+        fail("DATABASE_URL is not a valid URL: " + type(exc).__name__ + ": " + str(exc)[:160])
+        return False
+    database = parsed.database
+    if not database:
+        return True
+    admin_url = parsed.set(database="postgres")
+    try:
+        engine = create_engine(admin_url, future=True, isolation_level="AUTOCOMMIT")
+        with engine.connect() as conn:
+            exists = conn.execute(
+                text("select 1 from pg_database where datname = :n"), {"n": database}
+            ).scalar_one_or_none()
+            if not exists:
+                conn.execute(text('create database "' + str(database) + '"'))
+                ok("created database " + str(database) + " (it did not exist yet)")
+            else:
+                ok("database " + str(database) + " already present")
+        engine.dispose()
+        return True
+    except Exception as exc:
+        fail(
+            "cannot create database " + str(database) + ": " + type(exc).__name__ + ": " + str(exc)[:200]
+            + "\n         start it with: docker compose up -d --wait"
+            + "\n         (or point DATABASE_URL at an existing PostgreSQL 16 with CREATEDB rights)"
+        )
+        return False
+
+
 def check_database(url: str) -> None:
     from sqlalchemy import create_engine, text
 
@@ -172,6 +214,8 @@ def main(argv: list[str]) -> int:
     check_modules()
     print("bootstrap: 3/4 database")
     url = database_url()
+    if not PROBLEMS:
+        ensure_database(url)
     if not PROBLEMS:
         check_database(url)
     if PROBLEMS:
