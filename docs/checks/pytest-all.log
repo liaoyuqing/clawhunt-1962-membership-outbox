@@ -1,8 +1,8 @@
 # C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe -m pytest -v
-# started       : 2026-11-30T12:32:31+08:00
-# elapsed       : 8.99s
+# started       : 2026-11-30T15:52:03+08:00
+# elapsed       : 12.86s
 # python        : 3.11.9 (Windows-10-10.0.26300-SP0)
-# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962
+# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test
 # exit code     : 0
 ============================= test session starts =============================
 platform win32 -- Python 3.11.9, pytest-8.3.4, pluggy-1.7.0 -- C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe
@@ -11,40 +11,44 @@ metadata: {'Python': '3.11.9', 'Platform': 'Windows-10-10.0.26300-SP0', 'Package
 rootdir: E:\AI接单\Clawhunt\delivery\work\1962\repo
 plugins: asyncio-1.5.0, cov-6.0.0, html-4.2.0, metadata-3.1.1, playwright-0.10.0, anyio-4.15.1, hydra-core-1.3.2, typeguard-4.5.2
 asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collecting ... collected 30 items
+collecting ... collected 34 items
 
-tests/test_crash_resume.py::test_second_worker_must_not_assume_a_claim_is_its_own PASSED [  3%]
-tests/test_crash_resume.py::test_crash_before_writeback_resumes PASSED   [  6%]
-tests/test_crash_resume.py::test_crash_after_writes_before_commit_rolls_back_then_resumes PASSED [ 10%]
-tests/test_crash_resume.py::test_claimed_key_resumes_instead_of_skipping PASSED [ 13%]
-tests/test_crash_resume.py::test_precheck_defect_adopt_path_would_lose_the_write PASSED [ 16%]
+tests/test_crash_resume.py::test_claim_ledger_stays_unique_per_event PASSED [  2%]
+tests/test_crash_resume.py::test_second_worker_must_not_assume_a_claim_is_its_own PASSED [  5%]
+tests/test_crash_resume.py::test_crash_before_writeback_resumes PASSED   [  8%]
+tests/test_crash_resume.py::test_crash_after_writes_before_commit_rolls_back_then_resumes PASSED [ 11%]
+tests/test_crash_resume.py::test_claimed_key_resumes_instead_of_skipping PASSED [ 14%]
+tests/test_crash_resume.py::test_precheck_defect_adopt_path_would_lose_the_write PASSED [ 17%]
 tests/test_crash_resume.py::test_crash_after_crm_write_adopts_instead_of_duplicating PASSED [ 20%]
 tests/test_crash_resume.py::test_t2_commit_is_atomic PASSED              [ 23%]
 tests/test_crash_resume.py::test_supplement_resume_writes_one_change PASSED [ 26%]
-tests/test_crash_resume.py::test_no_done_key_without_contract_backlink PASSED [ 30%]
-tests/test_dedup.py::test_three_deliveries_write_once PASSED             [ 33%]
-tests/test_dedup.py::test_supplement_duplicate_writes_one_change PASSED  [ 36%]
-tests/test_dedup.py::test_different_snapshot_same_contract_writes_again PASSED [ 40%]
-tests/test_dedup.py::test_db_unique_constraint_blocks_concurrent_duplicate PASSED [ 43%]
-tests/test_membership_consumer.py::test_new_creates_one_membership PASSED [ 46%]
-tests/test_membership_consumer.py::test_renewal_creates_membership_and_sets_renewed_by PASSED [ 50%]
-tests/test_membership_consumer.py::test_supplement_creates_change_not_membership PASSED [ 53%]
-tests/test_membership_consumer.py::test_unknown_writes_nothing_and_returns_to_review PASSED [ 56%]
-tests/test_membership_consumer.py::test_supplement_with_renewal_keyword_stays_supplement PASSED [ 60%]
-tests/test_membership_consumer.py::test_classify_priority_order PASSED   [ 63%]
-tests/test_renewal_gap_warn.py::test_two_day_gap_raises_gap_warn PASSED  [ 66%]
-tests/test_renewal_gap_warn.py::test_exactly_one_day_no_warn PASSED      [ 70%]
-tests/test_renewal_gap_warn.py::test_overlap_raises_overlap_warn PASSED  [ 73%]
-tests/test_renewal_gap_warn.py::test_missing_prev_end_raises_warn PASSED [ 76%]
-tests/test_renewal_gap_warn.py::test_supplement_never_raises_warn PASSED [ 80%]
-tests/test_retry_deadletter.py::test_backoff_table_is_one_five_thirty_minutes PASSED [ 83%]
-tests/test_retry_deadletter.py::test_five_failures_dead_letter_and_failed PASSED [ 86%]
-tests/test_retry_deadletter.py::test_four_failures_then_success_not_dead_letter PASSED [ 90%]
-tests/test_retry_deadletter.py::test_timeout_counts_as_retryable PASSED  [ 93%]
-tests/test_retry_deadletter.py::test_permanent_error_dead_letters_immediately PASSED [ 96%]
+tests/test_crash_resume.py::test_no_done_key_without_contract_backlink PASSED [ 29%]
+tests/test_crash_resume.py::test_claimed_key_older_than_ttl_is_reclaimable PASSED [ 32%]
+tests/test_crash_resume.py::test_stale_claim_older_than_ttl_is_listed_for_operators PASSED [ 35%]
+tests/test_crash_resume.py::test_concurrent_workers_race_for_one_claim PASSED [ 38%]
+tests/test_dedup.py::test_three_deliveries_write_once PASSED             [ 41%]
+tests/test_dedup.py::test_supplement_duplicate_writes_one_change PASSED  [ 44%]
+tests/test_dedup.py::test_different_snapshot_same_contract_writes_again PASSED [ 47%]
+tests/test_dedup.py::test_db_unique_constraint_blocks_concurrent_duplicate PASSED [ 50%]
+tests/test_membership_consumer.py::test_new_creates_one_membership PASSED [ 52%]
+tests/test_membership_consumer.py::test_renewal_creates_membership_and_sets_renewed_by PASSED [ 55%]
+tests/test_membership_consumer.py::test_supplement_creates_change_not_membership PASSED [ 58%]
+tests/test_membership_consumer.py::test_unknown_writes_nothing_and_returns_to_review PASSED [ 61%]
+tests/test_membership_consumer.py::test_supplement_with_renewal_keyword_stays_supplement PASSED [ 64%]
+tests/test_membership_consumer.py::test_classify_priority_order PASSED   [ 67%]
+tests/test_renewal_gap_warn.py::test_two_day_gap_raises_gap_warn PASSED  [ 70%]
+tests/test_renewal_gap_warn.py::test_exactly_one_day_no_warn PASSED      [ 73%]
+tests/test_renewal_gap_warn.py::test_overlap_raises_overlap_warn PASSED  [ 76%]
+tests/test_renewal_gap_warn.py::test_missing_prev_end_raises_warn PASSED [ 79%]
+tests/test_renewal_gap_warn.py::test_supplement_never_raises_warn PASSED [ 82%]
+tests/test_retry_deadletter.py::test_backoff_table_is_one_five_thirty_minutes PASSED [ 85%]
+tests/test_retry_deadletter.py::test_five_failures_dead_letter_and_failed PASSED [ 88%]
+tests/test_retry_deadletter.py::test_four_failures_then_success_not_dead_letter PASSED [ 91%]
+tests/test_retry_deadletter.py::test_timeout_counts_as_retryable PASSED  [ 94%]
+tests/test_retry_deadletter.py::test_permanent_error_dead_letters_immediately PASSED [ 97%]
 tests/test_retry_deadletter.py::test_manual_replay_after_dead_letter_writes_once PASSED [100%]
 
-============================= 30 passed in 6.91s ==============================
+============================= 34 passed in 11.27s =============================
 C:\Users\Administrator\.venvs\hf-bgm\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
 The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
 

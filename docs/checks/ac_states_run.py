@@ -21,7 +21,12 @@ from app.services.retry import RetryPolicy  # noqa: E402
 from tests.conftest import load_fixture, seed_contract  # noqa: E402
 from tests.fakes.crm_stub import CRMStub  # noqa: E402
 
-URL = "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962"
+import os  # noqa: E402
+
+URL = os.getenv(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test",
+)
 rows: list[tuple[str, str, str, str, str]] = []
 
 

@@ -23,16 +23,31 @@ membership would be created and the enterprise's benefits would double.
 
 ## Requirements
 
-- Python 3.11 or newer
+- Python 3.10 or newer (developed on 3.11.9)
 - PostgreSQL 16 (the idempotency and unique-constraint behaviour relied on here
   does not hold on SQLite, so tests run against a real PostgreSQL instance)
+- Docker, *or* any existing PostgreSQL 16 you can point `DATABASE_URL` at
 
 Python packages (`requirements.txt`): SQLAlchemy 2.0.x, psycopg 3.x,
 alembic 1.13.x, pytest 8.x, httpx 0.27.x, fastapi 0.115.x.
 
+## Quick start (from zero)
+
 ```
-python -m pip install -r requirements.txt
+docker compose up -d --wait          # PostgreSQL 16 on port 55432, db clawhunt1962
+python -m venv .venv && .venv/bin/pip install -r requirements.txt   # Windows: .venv\Scripts\pip
+python scripts/create_test_db.py     # the suite gets its own database
+python scripts/bootstrap.py          # env checks -> alembic upgrade head -> schema report
+python -m pytest -q                  # expected tail: 34 passed
 ```
+
+`scripts/bootstrap.py` reads `DATABASE_URL`; with no variable set it falls back
+to the compose defaults, so the quick start needs no configuration. On a machine
+without Docker, point `DATABASE_URL` (and `TEST_DATABASE_URL`) at any
+PostgreSQL 16 and start from `create_test_db.py`.
+
+The tests WIPE every table they touch, which is why they use a database of their
+own (`clawhunt1962_test`) and never the one `bootstrap.py` migrated.
 
 ## Configure
 
@@ -45,9 +60,11 @@ Copy `.env.example` and set the values as environment variables:
 | `RETRY_MAX_ATTEMPTS` | attempts before dead-lettering, default `5` |
 | `CRM_BASE_URL` | base URL of the S2-CRM membership service |
 | `CRM_TOKEN` | bearer token for S2-CRM |
+| `CLAIM_TTL_SECONDS` | how long a claim that already holds a CRM id must sit untouched before another delivery may take it over, default `900`; `0` disables the wait |
 
 For the test suite, `TEST_DATABASE_URL` selects the database the tests rebuild
-per test (default is a local PostgreSQL on port 55432, database `clawhunt1962`).
+per test (default: port 55432, database `clawhunt1962_test`, created by
+`scripts/create_test_db.py`).
 
 ## Create the schema
 
@@ -65,22 +82,23 @@ Expected tail: `Running upgrade  -> 0001, initial membership outbox schema`, and
 python -m pytest -q
 ```
 
-Expected tail: `30 passed`. The suites can be run individually:
+Expected tail: `34 passed`. The suites can be run individually:
 
 ```
 python -m pytest -v tests/test_membership_consumer.py   # 6 passed  (AC1 + classifier)
 python -m pytest -v tests/test_dedup.py                 # 4 passed  (AC2)
 python -m pytest -v tests/test_retry_deadletter.py      # 6 passed  (AC3)
 python -m pytest -v tests/test_renewal_gap_warn.py      # 5 passed  (AC4)
-python -m pytest -v tests/test_crash_resume.py          # 9 passed  (crash/resume + invariant)
+python -m pytest -v tests/test_crash_resume.py          # 13 passed (crash/resume, TTL takeover, concurrency, invariant)
 ```
 
 Captured run logs (command, timestamp, exit code and full output) live in
 `docs/checks/`: `pytest-ac1.log` … `pytest-ac4.log`, `pytest-crash-resume.log`,
 `pytest-all.log`, `alembic-upgrade.log`, the fixed-field state table
-`ac-states.log`, and `mutation-controls.log` (nine deliberately broken builds,
-each caught by its guarding test — including one that flips the key to `done`
-before the write-back commits).
+`bootstrap.log`, `bootstrap-check.log`, `create-test-db.log`, the fixed-field
+state table `ac-states.log`, and `mutation-controls.log` (ten deliberately broken
+builds, each caught by its guarding test — including one that flips the key to
+`done` before the write-back commits and one that never resumes a claim).
 
 ## Project layout
 
@@ -141,9 +159,12 @@ The write runs in three steps:
 1. **claim** — `INSERT ... ON CONFLICT DO NOTHING` the key with `state='claimed'`,
    committed on its own. A conflict is disambiguated by reading the row:
    `done` means a genuine redelivery and the stored `result_membership_id` is
-   echoed back with nothing written; `claimed` means an earlier worker died
-   mid-flight, so this delivery **resumes** (if a `result_membership_id` is
-   already recorded, only the write-back is replayed).
+   echoed back with nothing written; `claimed` means an earlier worker owns (or
+   owned) the event. Only `done` short-circuits a delivery. For `claimed`:
+   with no `result_membership_id` nothing can be salvaged, so the takeover is
+   immediate; with one, the previous worker already had the CRM id and may
+   still be finishing, so the takeover waits `CLAIM_TTL_SECONDS` (default 900)
+   and meanwhile the delivery answers `in_flight` instead of writing twice.
 2. **CRM write** — the external call carries `Idempotency-Key: contract:snapshot`
    so a resumed attempt cannot create a second CRM membership.
 3. **finalize** — one transaction writes `membership` / `membership_change`,
@@ -155,7 +176,12 @@ Because step 3 is atomic there is no instant at which the key reads `done` while
 the contract still lacks its membership id; a crash before or during the commit
 leaves the key `claimed` and the next delivery resumes. That invariant is
 asserted table-wide by one SQL statement in `tests/test_crash_resume.py`
-(`state='done'` and doc_contract.membership_id is null` must count 0).
+(`state='done'` rows whose contract has no matching membership id must count 0).
+
+A claim abandoned by a worker and never re-delivered stays `claimed`. The outbox
+delivers at least once, so the next delivery repairs it; `inspect_claims()` in
+`app/consumers/contract_confirmed.py` lists claims older than the TTL so an
+operator can replay them deliberately. Nothing deletes a claim silently.
 
 All data is fictional. No real person, enterprise or customer name appears in
 the fixtures or tests.

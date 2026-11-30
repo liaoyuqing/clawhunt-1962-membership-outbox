@@ -1,0 +1,30 @@
+# One-command database for the membership outbox.
+#
+#   docker compose up -d --wait      # start PostgreSQL 16 and wait for it
+#   docker compose down              # stop it (the named volume is kept)
+#
+# The published port and database name match the defaults used by
+# scripts/bootstrap.py and tests/conftest.py, so no environment variable has
+# to be set for a local end-to-end run.
+services:
+  db:
+    image: postgres:16
+    container_name: clawhunt1962-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: clawhunt1962
+    ports:
+      - "55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d clawhunt1962"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    volumes:
+      - clawhunt1962_pgdata:/var/lib/postgresql/data
+
+volumes:
+  clawhunt1962_pgdata:
+    name: clawhunt1962_pgdata

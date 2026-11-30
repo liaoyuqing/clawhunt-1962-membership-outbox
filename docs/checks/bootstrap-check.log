@@ -1,0 +1,22 @@
+# C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe scripts/bootstrap.py --check
+# started       : 2026-11-30T15:52:25+08:00
+# elapsed       : 1.22s
+# python        : 3.11.9 (Windows-10-10.0.26300-SP0)
+# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test
+# exit code     : 0
+bootstrap: repository E:\AI接单\Clawhunt\delivery\work\1962\repo
+bootstrap: 1/4 python and files
+  [ok]   python 3.11.9
+  [ok]   1 migration script(s): 0001_initial_membership_outbox_schema
+bootstrap: 2/4 python packages
+  [ok]   SQLAlchemy 2.0.36
+  [ok]   psycopg (psycopg3 driver) 3.2.3
+  [ok]   alembic 1.13.3
+  [ok]   pytest 8.3.4
+  [ok]   httpx 0.27.2
+bootstrap: 3/4 database
+  [ok]   DATABASE_URL provided by the environment
+  [ok]   connected: PostgreSQL 16.4
+bootstrap: environment OK (no migration requested)
+
+# exit code : 0

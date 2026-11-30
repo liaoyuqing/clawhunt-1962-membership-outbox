@@ -23,18 +23,28 @@ Flow for a single event (two-phase, crash-safe):
      "done" while doc_contract still has no membership id. A crash before or
      during T2 leaves the key "claimed" and the next delivery resumes.
 
+A claim left behind by a dead worker is taken over by the next delivery. When
+the row carries no result_membership_id there is nothing to salvage, so the
+takeover is unconditional (and counted in attempts). When it DOES carry one --
+the worker died after the CRM accepted the write -- the takeover waits for
+CLAIM_STEAL_AFTER_SECONDS (default 900, env CLAIM_TTL_SECONDS) so a worker that
+is merely slow is not raced by a second one; test_claimed_key_older_than_ttl_is_reclaimable
+pins that behaviour down. A claimed row that is never re-delivered simply stays
+claimed; inspect_claims() / the query in the README lists them.
+
 After the attempt budget is exhausted the event is copied into dead_letter,
 the contract is marked failed and the claim is released (key deleted) so the
 operator replay is a clean re-attempt instead of a silent skip.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -47,11 +57,14 @@ from app.services.retry import RetryPolicy
 
 CLAIMED = "claimed"
 DONE = "done"
+# How long a claim that already carries a CRM membership id must sit untouched
+# before another delivery may take it over. 0 disables the wait (tests).
+DEFAULT_CLAIM_TTL_SECONDS = 900
 
 
 @dataclass
 class ConsumeResult:
-    status: str  # created | skipped | resumed | pending_review | failed
+    status: str  # created | skipped | resumed | in_flight | pending_review | failed
     contract_type: str
     membership_id: uuid.UUID | None = None
     attempts: int = 0
@@ -80,6 +93,37 @@ def _read_key(db: Session, contract_id: uuid.UUID, snapshot_id: str) -> Idempote
             IdempotencyKey.snapshot_id == snapshot_id,
         )
     ).scalars().first()
+
+
+def claim_ttl_seconds() -> int:
+    raw = os.getenv("CLAIM_TTL_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_CLAIM_TTL_SECONDS
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return DEFAULT_CLAIM_TTL_SECONDS
+
+
+def is_claim_stealable(key: IdempotencyKey, now: datetime | None = None, ttl_seconds: int | None = None) -> bool:
+    """True when a state=claimed row belongs to a worker that is demonstrably gone.
+
+    * no result_membership_id -> nothing to salvage, the takeover is free;
+    * with a result_membership_id -> the previous worker already had the CRM
+      id, so it may simply be slow; wait CLAIM_TTL_SECONDS of silence first.
+    """
+    if key.state != CLAIMED:
+        return False
+    if key.result_membership_id is None:
+        return True
+    ttl = claim_ttl_seconds() if ttl_seconds is None else ttl_seconds
+    if ttl <= 0:
+        return True
+    now = now or _now()
+    claimed_at = key.claimed_at
+    if claimed_at.tzinfo is None:
+        claimed_at = claimed_at.replace(tzinfo=timezone.utc)
+    return (now - claimed_at).total_seconds() >= ttl
 
 
 def claim_key(db: Session, contract_id: uuid.UUID, snapshot_id: str) -> tuple[IdempotencyKey, bool]:
@@ -132,6 +176,7 @@ def process_event(
     sleep: Callable[[int], None] | None = None,
     before_finalize: Callable[[Session], None] | None = None,
     before_commit: Callable[[Session], None] | None = None,
+    claim_ttl_seconds: int | None = None,
 ) -> ConsumeResult:
     """Process one doc.contract.confirmed event. Idempotent, resumable, retry-aware.
 
@@ -169,7 +214,18 @@ def process_event(
                 attempts=key.attempts,
                 detail="duplicate_event",
             )
-        # state == claimed: a previous worker died mid-flight -> resume below
+        # state == claimed: a previous worker holds (or held) this event.
+        if not is_claim_stealable(key, ttl_seconds=claim_ttl_seconds):
+            # it already has a CRM id and is still inside the takeover window:
+            # not a duplicate, not yet abandoned -- leave it alone.
+            return ConsumeResult(
+                status="in_flight",
+                contract_type=resolved,
+                membership_id=key.result_membership_id,
+                attempts=key.attempts,
+                detail="claim_within_ttl",
+            )
+        # abandoned attempt -> resume below
         resumed = True
         replay_membership_id = key.result_membership_id
     else:
@@ -278,3 +334,27 @@ def process_event(
         db.flush()
         db.commit()
         return ConsumeResult(status="pending_review", contract_type=resolved, attempts=attempts, delays_used=delays_used, detail=str(exc))
+
+
+CLAIMED_OLDER_THAN = """
+select k.contract_id, k.snapshot_id, k.claimed_at, k.attempts,
+       k.result_membership_id, c.contract_no, c.membership_write_status
+from membership_write_key k
+join doc_contract c on c.id = k.contract_id
+where k.state = 'claimed'
+  and k.claimed_at < now() - make_interval(secs => :ttl)
+order by k.claimed_at
+"""
+
+
+def inspect_claims(db: Session, ttl_seconds: int | None = None) -> list[dict]:
+    """Operator view: claims left untouched for longer than the TTL.
+
+    These are events a worker abandoned without the event being re-delivered.
+    An outbox delivers at least once, so they are normally repaired by the next
+    delivery; anything listed here is a candidate for an explicit replay or a
+    manual look, never for a silent delete. Read-only.
+    """
+    ttl = claim_ttl_seconds() if ttl_seconds is None else ttl_seconds
+    rows = db.execute(text(CLAIMED_OLDER_THAN), {"ttl": ttl}).mappings().all()
+    return [dict(r) for r in rows]

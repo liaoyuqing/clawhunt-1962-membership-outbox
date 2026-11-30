@@ -1,8 +1,8 @@
 # C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe docs/checks/mutation_run.py
-# started       : 2026-11-30T12:32:42+08:00
-# elapsed       : 42.84s
+# started       : 2026-11-30T15:52:26+08:00
+# elapsed       : 38.51s
 # python        : 3.11.9 (Windows-10-10.0.26300-SP0)
-# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962
+# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test
 # exit code     : 0
 # Reverse-control (mutation) runs for ticket 1962
 # Method: copy the repo to a scratch dir, apply ONE deliberate defect, run
@@ -20,7 +20,7 @@
         return SUPPLEMENT
    command          : pytest -q tests/test_membership_consumer.py
    expected to break: test_supplement_with_renewal_keyword_stays_supplement
-   observed         : EXITCODE=1; 2 failed, 4 passed in 2.25s
+   observed         : EXITCODE=1; 2 failed, 4 passed in 1.58s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M2  idempotency key degenerated to contract_id only
@@ -30,7 +30,7 @@
             state=CLAIMED,
    command          : pytest -q tests/test_dedup.py
    expected to break: test_different_snapshot_same_contract_writes_again
-   observed         : EXITCODE=1; 3 failed, 1 passed in 1.29s
+   observed         : EXITCODE=1; 3 failed, 1 passed in 1.24s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M3  gap threshold becomes >= 1 day
@@ -38,7 +38,7 @@
    mutation         : if delta > 1:  ==>  if delta >= 1:
    command          : pytest -q tests/test_renewal_gap_warn.py
    expected to break: test_exactly_one_day_no_warn
-   observed         : EXITCODE=1; 1 failed, 4 passed in 1.71s
+   observed         : EXITCODE=1; 1 failed, 4 passed in 0.97s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M4  permanent (4xx) CRM error is retried instead of dead-lettered
@@ -46,7 +46,7 @@
    mutation         : if not exc.retryable or attempts >= policy.max_attempts:  ==>  if attempts >= policy.max_attempts:
    command          : pytest -q tests/test_retry_deadletter.py
    expected to break: test_permanent_error_dead_letters_immediately
-   observed         : EXITCODE=1; 1 failed, 5 passed in 3.33s
+   observed         : EXITCODE=1; 1 failed, 5 passed in 1.01s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M5  renewed_by link never written
@@ -54,7 +54,7 @@
    mutation         : prev.renewed_by = m.id  ==>  pass
    command          : pytest -q tests/test_membership_consumer.py
    expected to break: test_renewal_creates_membership_and_sets_renewed_by
-   observed         : EXITCODE=1; 1 failed, 5 passed in 2.16s
+   observed         : EXITCODE=1; 1 failed, 5 passed in 1.47s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M6  supplement creates an extra membership instead of a change
@@ -65,7 +65,7 @@
     prev = find_previous_membership(db, contract)
    command          : pytest -q tests/test_membership_consumer.py
    expected to break: test_supplement_creates_change_not_membership
-   observed         : EXITCODE=1; 2 failed, 4 passed in 1.87s
+   observed         : EXITCODE=1; 2 failed, 4 passed in 1.22s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M7  dead letter row never written
@@ -75,7 +75,7 @@
             DeadLetter(
    command          : pytest -q tests/test_retry_deadletter.py
    expected to break: test_five_failures_dead_letter_and_failed
-   observed         : EXITCODE=1; 3 failed, 3 passed in 1.64s
+   observed         : EXITCODE=1; 3 failed, 3 passed in 1.13s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M8  claimed key short-circuits like a finished one (the precheck defect)
@@ -85,7 +85,7 @@
         if True:
    command          : pytest -q tests/test_crash_resume.py
    expected to break: test_claimed_key_resumes_instead_of_skipping
-   observed         : EXITCODE=1; 5 failed, 4 passed in 2.58s
+   observed         : EXITCODE=1; 7 failed, 6 passed in 3.13s
    verdict          : KILLED -- the guarding test went RED as intended
 
 ## M9  key flipped to done before the write-back commits (two commits)
@@ -98,9 +98,19 @@
         raise RuntimeError("crashed after key=done")
    command          : pytest -q tests/test_crash_resume.py
    expected to break: test_no_done_key_without_contract_backlink
-   observed         : EXITCODE=1; 7 failed, 2 passed in 2.29s
+   observed         : EXITCODE=1; 9 failed, 4 passed in 5.24s
    verdict          : KILLED -- the guarding test went RED as intended
 
-# result: 9/9 mutants killed, 0 survived
+## M10  every re-delivery skips a claimed row (no resume at all)
+   mutated file     : app/consumers/contract_confirmed.py
+   mutation         : if key.state != CLAIMED:
+        return False  ==>  if True:
+        return False
+   command          : pytest -q tests/test_crash_resume.py
+   expected to break: test_claimed_key_resumes_instead_of_skipping
+   observed         : EXITCODE=1; 7 failed, 6 passed in 4.92s
+   verdict          : KILLED -- the guarding test went RED as intended
+
+# result: 10/10 mutants killed, 0 survived
 
 # exit code : 0

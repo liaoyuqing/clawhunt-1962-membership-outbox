@@ -109,6 +109,15 @@ MUTANTS = [
         "tests": "tests/test_crash_resume.py",
         "guard": "test_no_done_key_without_contract_backlink",
     },
+    {
+        "id": "M10",
+        "title": "every re-delivery skips a claimed row (no resume at all)",
+        "file": "app/consumers/contract_confirmed.py",
+        "old": '    if key.state != CLAIMED:\n        return False\n',
+        "new": '    if True:\n        return False\n',
+        "tests": "tests/test_crash_resume.py",
+        "guard": "test_claimed_key_resumes_instead_of_skipping",
+    },
 ]
 
 
@@ -124,7 +133,7 @@ def main() -> int:
     print("#   The working tree is never modified.")
     print()
     env = dict(os.environ)
-    env.setdefault("TEST_DATABASE_URL", "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962")
+    env.setdefault("TEST_DATABASE_URL", "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test")
     survivors = 0
     scratch_root = Path(tempfile.mkdtemp(prefix="mut1962-"))
     try:

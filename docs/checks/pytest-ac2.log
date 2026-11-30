@@ -1,8 +1,8 @@
 # C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe -m pytest -v tests/test_dedup.py
-# started       : 2026-11-30T12:32:12+08:00
-# elapsed       : 4.44s
+# started       : 2026-11-30T15:51:52+08:00
+# elapsed       : 1.94s
 # python        : 3.11.9 (Windows-10-10.0.26300-SP0)
-# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962
+# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test
 # exit code     : 0
 ============================= test session starts =============================
 platform win32 -- Python 3.11.9, pytest-8.3.4, pluggy-1.7.0 -- C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe
@@ -18,7 +18,7 @@ tests/test_dedup.py::test_supplement_duplicate_writes_one_change PASSED  [ 50%]
 tests/test_dedup.py::test_different_snapshot_same_contract_writes_again PASSED [ 75%]
 tests/test_dedup.py::test_db_unique_constraint_blocks_concurrent_duplicate PASSED [100%]
 
-============================== 4 passed in 1.72s ==============================
+============================== 4 passed in 0.65s ==============================
 C:\Users\Administrator\.venvs\hf-bgm\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
 The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
 

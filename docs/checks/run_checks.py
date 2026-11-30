@@ -21,6 +21,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CHECKS = ROOT / "docs" / "checks"
 
+BOOTSTRAP_URL = "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_boot"
+
+
+def _create_database(url: str) -> None:
+    """Drop+create the scratch database bootstrap is demonstrated on."""
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.engine import make_url
+
+    parsed = make_url(url)
+    admin = create_engine(parsed.set(database="postgres"), future=True, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text('drop database if exists "' + str(parsed.database) + '" with (force)'))
+        conn.execute(text('create database "' + str(parsed.database) + '"'))
+    admin.dispose()
+    print("scratch database recreated:", parsed.database)
+
+
 SUITES = [
     ("pytest-ac1.log", ["tests/test_membership_consumer.py"]),
     ("pytest-ac2.log", ["tests/test_dedup.py"]),
@@ -33,7 +50,7 @@ SUITES = [
 
 def _run(cmd: list[str], log_name: str, extra_env: dict | None = None) -> int:
     env = dict(os.environ)
-    env.setdefault("TEST_DATABASE_URL", "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962")
+    env.setdefault("TEST_DATABASE_URL", "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test")
     env.setdefault("DATABASE_URL", "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962")
     if extra_env:
         env.update(extra_env)
@@ -62,6 +79,13 @@ def main() -> int:
     for log_name, targets in SUITES:
         failures += _run([py, "-m", "pytest", "-v", *targets], log_name)
     failures += _run([py, "-m", "alembic", "upgrade", "head"], "alembic-upgrade.log")
+    # bootstrap is the fresh-clone path: point it at a FRESH database, because
+    # the pytest runs above drop the schema in the test database on teardown.
+    env_boot = dict(os.environ)
+    env_boot["DATABASE_URL"] = env_boot.get("BOOTSTRAP_DATABASE_URL", BOOTSTRAP_URL)
+    _create_database(BOOTSTRAP_URL)
+    failures += _run([py, "scripts/bootstrap.py"], "bootstrap.log", extra_env={"DATABASE_URL": BOOTSTRAP_URL})
+    failures += _run([py, "scripts/bootstrap.py", "--check"], "bootstrap-check.log")
     failures += _run([py, "docs/checks/mutation_run.py"], "mutation-controls.log")
     return 1 if failures else 0
 

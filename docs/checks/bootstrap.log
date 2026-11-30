@@ -1,0 +1,41 @@
+# C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe scripts/bootstrap.py
+# started       : 2026-11-30T15:52:22+08:00
+# elapsed       : 3.03s
+# python        : 3.11.9 (Windows-10-10.0.26300-SP0)
+# database      : postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test
+# exit code     : 0
+bootstrap: repository E:\AI接单\Clawhunt\delivery\work\1962\repo
+bootstrap: 1/4 python and files
+  [ok]   python 3.11.9
+  [ok]   1 migration script(s): 0001_initial_membership_outbox_schema
+bootstrap: 2/4 python packages
+  [ok]   SQLAlchemy 2.0.36
+  [ok]   psycopg (psycopg3 driver) 3.2.3
+  [ok]   alembic 1.13.3
+  [ok]   pytest 8.3.4
+  [ok]   httpx 0.27.2
+bootstrap: 3/4 database
+  [ok]   DATABASE_URL provided by the environment
+  [ok]   connected: PostgreSQL 16.4
+bootstrap: 4/4 schema
+  setting RETRY_DELAYS       = 60,300,1800 (default)
+  setting RETRY_MAX_ATTEMPTS = 5 (default)
+  setting CLAIM_TTL_SECONDS  = 900 (default)
+  $ C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.exe -m alembic upgrade head
+    INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+    INFO  [alembic.runtime.migration] Will assume transactional DDL.
+    INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial membership outbox schema
+  [ok]   alembic upgrade head exit 0
+  schema:
+    alembic_version        version_num
+    dead_letter            id, contract_id, snapshot_id, event_id, attempts, last_error, status, created_at, updated_at, deleted_at
+    doc_contract           id, contract_no, title, header_text, referenced_contract_no, member_enterprise_id, contract_type, review_status, membership_id, membership_write_status, snapshot_id, is_supplement_link, created_at, updated_at, deleted_at, org_id, site_id, created_by
+    membership             id, member_enterprise_id, contract_no, source_contract_id, start_date, end_date, benefits, status, renewed_by, source_contract_event, source_snapshot_id, created_at, updated_at, deleted_at, org_id, site_id, created_by
+    membership_change      id, membership_id, source_contract_id, change_type, before_value, after_value, source_snapshot_id, created_at, updated_at, deleted_at, org_id, site_id, created_by
+    membership_warn        id, membership_id, previous_membership_id, contract_id, warn_type, reason, prev_end_date, new_start_date, gap_days, message, created_at, updated_at, deleted_at
+    membership_write_key   id, contract_id, snapshot_id, result_membership_id, state, claimed_at, completed_at, attempts, last_error, created_at, updated_at, deleted_at
+  [ok]   all 7 expected tables present
+  note: pytest rebuilds the schema itself; run it as: python -m pytest -q
+bootstrap: OK - schema is up to date; next: python -m pytest -q
+
+# exit code : 0

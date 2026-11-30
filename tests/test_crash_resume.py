@@ -46,6 +46,23 @@ class Crash(BaseException):
     """Stands in for the worker process dying."""
 
 
+def test_claim_ledger_stays_unique_per_event(db):
+    """Pins the mechanism all concurrency safety rests on.
+
+    Two workers can only both own one event if the ledger stops being UNIQUE
+    per (contract_id, snapshot_id). The index is asserted against the database
+    itself, not against the model metadata.
+    """
+    rows = db.execute(text("select indexname, indexdef from pg_indexes where tablename = 'membership_write_key'")).all()
+    names = [r[0] for r in rows]
+    assert "uq_membership_write_key" in names, names
+    definition = [r[1] for r in rows if r[0] == "uq_membership_write_key"][0]
+    assert "UNIQUE" in definition
+    assert "(contract_id, snapshot_id)" in definition
+    # and the check constraint that keeps the two states meaningful
+    checks = db.execute(text("select conname from pg_constraint where conrelid = 'membership_write_key'::regclass")).scalars().all()
+    assert "ck_membership_write_key_state" in checks
+
 def test_second_worker_must_not_assume_a_claim_is_its_own(db):
     """Freshness bookkeeping that marks a brand-new claim as "already existed".
 
@@ -216,7 +233,13 @@ def test_crash_after_crm_write_adopts_instead_of_duplicating(db):
     )
     db.commit()
 
-    res = process_event(db, fx["event"], client, sleep=lambda s: None)
+    # the claim now carries a CRM id, so a live worker may still be finishing:
+    # inside the takeover window the delivery must NOT barge in
+    guard = process_event(db, fx["event"], client, sleep=lambda s: None, claim_ttl_seconds=900)
+    assert guard.status == "in_flight"
+    assert _count(db, Membership) == 0
+    # once the window has passed the claim is demonstrably abandoned
+    res = process_event(db, fx["event"], client, sleep=lambda s: None, claim_ttl_seconds=0)
     assert res.status == "resumed"
     assert str(res.membership_id) == crm_id
     assert _count(db, Membership) == 1
@@ -294,3 +317,114 @@ def test_no_done_key_without_contract_backlink(db):
     )
     db.commit()
     assert db.execute(DONE_ROW_WITHOUT_BACKLINK).scalar_one() == 0
+
+
+def test_claimed_key_older_than_ttl_is_reclaimable(db):
+    """A claim that has sat untouched past the TTL must not block the event forever.
+
+    Two halves:
+      * inside the window the delivery is told the event is in flight (nothing
+        is written twice while a slow worker may still finish);
+      * past the window the very same delivery takes the claim over, writes
+        exactly one membership and records attempts=2.
+    """
+    from datetime import timedelta
+
+    from app.consumers.contract_confirmed import _now, claim_ttl_seconds
+
+    fx = load_fixture("contract_new.json")
+    contract = seed_contract(db, fx)
+    fresh_id = uuid.uuid4()
+    db.add(IdempotencyKey(
+        contract_id=contract.id,
+        snapshot_id=fx["event"]["snapshot_id"],
+        state="claimed",
+        attempts=1,
+        result_membership_id=fresh_id,
+        claimed_at=_now() - timedelta(seconds=5),
+    ))
+    db.commit()
+
+    # inside the TTL: the claim still belongs to the (possibly slow) worker
+    res = process_event(db, fx["event"], CRMStub(), sleep=lambda s: None, claim_ttl_seconds=claim_ttl_seconds())
+    assert res.status == "in_flight"
+    assert _count(db, Membership) == 0
+    assert _key(db, contract.id, fx["event"]["snapshot_id"]).state == "claimed"
+
+    # past the TTL: the same delivery may take the claim over
+    db.execute(
+        text("update membership_write_key set claimed_at = :old where contract_id = :cid"),
+        {"old": _now() - timedelta(seconds=claim_ttl_seconds() + 60), "cid": contract.id},
+    )
+    db.commit()
+    res = process_event(db, fx["event"], CRMStub(), sleep=lambda s: None, claim_ttl_seconds=claim_ttl_seconds())
+    assert res.status == "resumed"
+    assert _count(db, Membership) == 1
+    db.refresh(contract)
+    assert contract.membership_id == res.membership_id
+    key = _key(db, contract.id, fx["event"]["snapshot_id"])
+    assert key.state == "done"
+    assert key.attempts == 2
+    assert db.execute(DONE_ROW_WITHOUT_BACKLINK).scalar_one() == 0
+
+
+def test_stale_claim_older_than_ttl_is_listed_for_operators(db):
+    """The identification query finds abandoned claims and nothing else."""
+    from datetime import timedelta
+
+    from app.consumers.contract_confirmed import _now, inspect_claims
+
+    fx = load_fixture("contract_new.json")
+    contract = seed_contract(db, fx)
+    db.add(IdempotencyKey(
+        contract_id=contract.id,
+        snapshot_id=fx["event"]["snapshot_id"],
+        state="claimed",
+        attempts=1,
+        result_membership_id=uuid.uuid4(),
+        claimed_at=_now() - timedelta(days=2),
+    ))
+    db.commit()
+    rows = inspect_claims(db, ttl_seconds=900)
+    assert len(rows) == 1
+    assert rows[0]["snapshot_id"] == fx["event"]["snapshot_id"]
+    assert rows[0]["contract_no"] == contract.contract_no
+    # negative control: with a TTL longer than the age nothing is reported
+    assert inspect_claims(db, ttl_seconds=10 * 24 * 3600) == []
+
+
+def test_concurrent_workers_race_for_one_claim(db):
+    """Two real sessions race INSERT ... ON CONFLICT DO NOTHING on one key.
+
+    The unique constraint uq_membership_write_key must let exactly ONE of them
+    win; the loser is told the key already exists (claimed_now=False) and must
+    not treat it as its own, so only one membership can ever be written.
+    """
+    from sqlalchemy.orm import Session as OrmSession
+
+    from app.consumers.contract_confirmed import claim_key
+
+    fx = load_fixture("contract_new.json")
+    contract = seed_contract(db, fx)
+    engine = db.get_bind()
+    other = OrmSession(engine, future=True)
+    try:
+        # A claims first and keeps its transaction open
+        key_a, own_a = claim_key(db, contract.id, fx["event"]["snapshot_id"])
+        assert own_a is True
+        # B races for the same key from a different session
+        key_b, own_b = claim_key(other, contract.id, fx["event"]["snapshot_id"])
+        assert own_b is False
+        assert key_b.state == "claimed"
+        # the ledger still holds exactly one row for this event
+        total = other.execute(
+            text("select count(*) from membership_write_key where contract_id = :cid"),
+            {"cid": contract.id},
+        ).scalar_one()
+        assert total == 1
+    finally:
+        other.rollback()
+        other.close()
+    res = process_event(db, fx["event"], CRMStub(), sleep=lambda s: None)
+    assert res.status == "resumed"
+    assert _count(db, Membership) == 1

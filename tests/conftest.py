@@ -2,7 +2,11 @@
 
 The idempotency and unique-constraint behaviour this task depends on does NOT
 hold on SQLite, so the tests run against a real PostgreSQL instance selected by
-TEST_DATABASE_URL (default: local postgres on port 55432).
+TEST_DATABASE_URL. The default points at the database the docker-compose file
+creates for testing (clawhunt1962_test on port 55432); run
+"python scripts/create_test_db.py" once to create it. The suite WIPES every table
+it touches, which is exactly why it must never share a database with the one
+scripts/bootstrap.py migrated.
 """
 from __future__ import annotations
 
@@ -24,7 +28,7 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 def _db_url() -> str:
     return os.getenv(
         "TEST_DATABASE_URL",
-        "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962",
+        "postgresql+psycopg://postgres@127.0.0.1:55432/clawhunt1962_test",
     )
 
 
@@ -35,7 +39,11 @@ def engine():
         with eng.connect() as conn:
             conn.execute(text("select 1"))
     except Exception as exc:  # pragma: no cover
-        pytest.skip(f"PostgreSQL not reachable at {_db_url()}: {exc}")
+        pytest.skip(
+            f"PostgreSQL not reachable at {_db_url()}: {exc} -- "
+            "start it (docker compose up -d --wait) and run "
+            "python scripts/create_test_db.py"
+        )
     yield eng
     eng.dispose()
 
