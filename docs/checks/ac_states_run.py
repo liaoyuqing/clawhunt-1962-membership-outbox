@@ -160,7 +160,13 @@ def main() -> int:
         "AC|item|expected|observed|evidence",
     ]
     out += ["|".join(r) for r in rows]
-    (ROOT / "docs" / "checks" / "ac-states.log").write_text("\n".join(out) + "\n", encoding="utf-8")
+    target = ROOT / "docs" / "checks" / "ac-states.log"
+    prefix = ""
+    if target.exists():
+        kept = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.startswith("#") or ln.startswith("AC|")]
+        if kept and not kept[0].startswith("# Machine-readable"):
+            prefix = "\n".join(kept) + "\n"
+    target.write_text(prefix + "\n".join(out) + "\n", encoding="utf-8")
     print("wrote %d rows" % len(rows))
     return 0
 

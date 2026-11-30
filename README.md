@@ -94,9 +94,9 @@ python -m pytest -v tests/test_crash_resume.py          # 13 passed (crash/resum
 
 Captured run logs (command, timestamp, exit code and full output) live in
 `docs/checks/`: `pytest-ac1.log` … `pytest-ac4.log`, `pytest-crash-resume.log`,
-`pytest-all.log`, `alembic-upgrade.log`, the fixed-field state table
-`bootstrap.log`, `bootstrap-check.log`, `create-test-db.log`, the fixed-field
-state table `ac-states.log`, and `mutation-controls.log` (ten deliberately broken
+`pytest-all.log`, `alembic-upgrade.log`, `bootstrap.log`, `bootstrap-check.log`,
+`create-test-db.log`, the fixed-field state table `ac-states.log`, and
+`mutation-controls.log` (ten deliberately broken
 builds, each caught by its guarding test — including one that flips the key to
 `done` before the write-back commits and one that never resumes a claim).
 
